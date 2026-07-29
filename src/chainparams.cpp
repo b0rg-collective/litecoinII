@@ -112,6 +112,7 @@ public:
         consensus.defaultAssumeValid = uint256S("0x870dbfbd52da9ebec51ca1a0960195ba6cfa9206c9c91b3f37fb49eb92236a8f");
 
         consensus.mweb_input_metadata_grandfather_blockhash = uint256();
+        consensus.mweb_pegout_feature_activation_height = 165000; // same coordinated height as AuxPoW
         consensus.frozen_mweb_output_ids = GetFrozenMWEBOutputIDs();
 
         /**
@@ -231,6 +232,7 @@ public:
         consensus.nMinimumChainWork = uint256S("0x000000000000000000000000000000000000000000000000000000002d66eede");
         consensus.defaultAssumeValid = uint256S("0x67d09fee2eb68aa3f47e96b43dab82c0033d3c61949bf6d340f7552467bc4946");
 
+        consensus.mweb_pegout_feature_activation_height = 150; // same as AuxPoW
         pchMessageStart[0] = 0xb4;
         pchMessageStart[1] = 0xd0;
         pchMessageStart[2] = 0xf0;
@@ -329,6 +331,8 @@ public:
 
         consensus.nMinimumChainWork = uint256{};
         consensus.defaultAssumeValid = uint256{};
+        consensus.mweb_pegout_feature_activation_height = 150; // same as AuxPoW
+        consensus.frozen_mweb_output_ids = GetFrozenMWEBOutputIDs();
         pchMessageStart[0] = 0xb9;
         pchMessageStart[1] = 0xd7;
         pchMessageStart[2] = 0xf2;
