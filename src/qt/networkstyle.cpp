@@ -31,11 +31,10 @@ NetworkStyle::NetworkStyle(const QString &_appName, const int iconColorHueShift,
 {
     // load pixmap
     QPixmap pixmap;
-    if (std::char_traits<char>::length(_titleAddText) == 0) {
-        pixmap.load(":/icons/bitcoin");
-    } else {
-        pixmap.load(":/icons/litecoinII_splash");
-    }
+    // Always use the square coin icon for the window/tray icon on every network.
+    // (The recovered 0.21.6.0 source loaded the wide splash banner here on
+    // testnet/signet/regtest, which produced a distorted app icon.)
+    pixmap.load(":/icons/bitcoin");
 
     if(iconColorHueShift != 0 && iconColorSaturationReduction != 0)
     {
