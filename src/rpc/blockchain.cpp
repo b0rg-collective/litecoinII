@@ -6,6 +6,7 @@
 #include <rpc/blockchain.h>
 
 #include <amount.h>
+#include <auxpow.h>
 #include <blockfilter.h>
 #include <chain.h>
 #include <chainparams.h>
@@ -174,6 +175,39 @@ UniValue blockheaderToJSON(const CBlockIndex* tip, const CBlockIndex* blockindex
     return result;
 }
 
+/** Dogecoin-compatible AuxPoW JSON used by pool software (Miningcore reads auxpow.parentblock). */
+static UniValue AuxpowToJSON(const CAuxPow& auxpow)
+{
+    UniValue result(UniValue::VOBJ);
+
+    if (auxpow.tx) {
+        UniValue tx(UniValue::VOBJ);
+        TxToUniv(*auxpow.tx, auxpow.parentBlock.GetHash(), tx, true, RPCSerializationFlags());
+        result.pushKV("tx", tx);
+    }
+
+    result.pushKV("index", auxpow.nIndex);
+    result.pushKV("chainindex", auxpow.nChainIndex);
+
+    UniValue merklebranch(UniValue::VARR);
+    for (const uint256& node : auxpow.vMerkleBranch) {
+        merklebranch.push_back(node.GetHex());
+    }
+    result.pushKV("merklebranch", merklebranch);
+
+    UniValue chainmerklebranch(UniValue::VARR);
+    for (const uint256& node : auxpow.vChainMerkleBranch) {
+        chainmerklebranch.push_back(node.GetHex());
+    }
+    result.pushKV("chainmerklebranch", chainmerklebranch);
+
+    CDataStream ssParent(SER_NETWORK, PROTOCOL_VERSION);
+    ssParent << auxpow.parentBlock;
+    result.pushKV("parentblock", HexStr(ssParent));
+
+    return result;
+}
+
 UniValue blockToJSON(const CBlock& block, const CBlockIndex* tip, const CBlockIndex* blockindex, bool txDetails)
 {
     // Serialize passed information without accessing chain state of the active chain!
@@ -292,6 +326,10 @@ UniValue blockToJSON(const CBlock& block, const CBlockIndex* tip, const CBlockIn
         mweb_block.pushKV("kernels", kernels);
 
         result.pushKV("mweb", mweb_block);
+    }
+
+    if (block.auxpow) {
+        result.pushKV("auxpow", AuxpowToJSON(*block.auxpow));
     }
 
     if (blockindex->pprev)
@@ -1098,6 +1136,20 @@ static RPCHelpMan getblock()
                     {RPCResult::Type::NUM, "difficulty", "The difficulty"},
                     {RPCResult::Type::STR_HEX, "chainwork", "Expected number of hashes required to produce the chain up to this block (in hex)"},
                     {RPCResult::Type::NUM, "nTx", "The number of transactions in the block"},
+                    {RPCResult::Type::OBJ, "auxpow", /*optional=*/true, "AuxPoW proof for merge-mined blocks (Dogecoin-compatible)",
+                    {
+                        {RPCResult::Type::OBJ, "tx", "Parent coinbase transaction",
+                        {
+                            {RPCResult::Type::ELISION, "", "The parent coinbase in the format of the getrawtransaction RPC"},
+                        }},
+                        {RPCResult::Type::NUM, "index", "Parent coinbase index (must be 0)"},
+                        {RPCResult::Type::NUM, "chainindex", "Index in the AuxPoW chain merkle tree"},
+                        {RPCResult::Type::ARR, "merklebranch", "Merkle branch from the parent coinbase to the parent merkle root",
+                            {{RPCResult::Type::STR_HEX, "", "A merkle branch hash"}}},
+                        {RPCResult::Type::ARR, "chainmerklebranch", "Merkle branch from this aux block hash to the chain merkle root",
+                            {{RPCResult::Type::STR_HEX, "", "A chain merkle branch hash"}}},
+                        {RPCResult::Type::STR_HEX, "parentblock", "Serialized 80-byte parent block header"},
+                    }},
                     {RPCResult::Type::STR_HEX, "previousblockhash", "The hash of the previous block"},
                     {RPCResult::Type::STR_HEX, "nextblockhash", "The hash of the next block"},
                 }},

@@ -8,10 +8,11 @@ import subprocess
 import tempfile
 import time
 
-BASE = "/workspace/lc2-auxpow"
-DAEMON = os.path.join(BASE, "src", "litecoinIId")
-CLI = os.path.join(BASE, "src", "litecoinII-cli")
-EXPECTED_CHAIN_ID = 0x02C2  # 706
+ROOT = os.path.dirname(os.path.abspath(__file__))
+DAEMON = os.path.join(ROOT, "src", "litecoinIId")
+CLI = os.path.join(ROOT, "src", "litecoinII-cli")
+EXPECTED_CHAIN_ID = 0x1C25  # 7205
+EXPECTED_VERSION_HEX = "1c250104"
 
 
 def dsha256(b: bytes) -> bytes:
@@ -42,12 +43,49 @@ def encode_varint(n: int) -> bytes:
         return b"\xff" + struct.pack("<Q", n)
 
 
-def build_parent_coinbase(aux_hash_hex: str, merkle_size: int = 1, merkle_nonce: int = 0) -> bytes:
+def get_expected_index(n_nonce: int, n_chain_id: int, height: int) -> int:
+    rand = n_nonce & 0xFFFFFFFF
+    rand = (rand * 1103515245 + 12345) & 0xFFFFFFFF
+    rand = (rand + n_chain_id) & 0xFFFFFFFF
+    rand = (rand * 1103515245 + 12345) & 0xFFFFFFFF
+    return rand % (1 << height)
+
+
+def hash_pair(left: bytes, right: bytes) -> bytes:
+    return dsha256(left + right)
+
+
+def build_chain_merkle(aux_hash_le: bytes, chain_id: int, merkle_size: int, merkle_nonce: int):
+    """Build a multi-leaf AuxPoW chain merkle tree. Leaves are internal uint256 bytes."""
+    assert merkle_size >= 1 and (merkle_size & (merkle_size - 1)) == 0
+    height = merkle_size.bit_length() - 1
+    index = get_expected_index(merkle_nonce, chain_id, height) if height else 0
+    leaves = []
+    for i in range(merkle_size):
+        if i == index:
+            leaves.append(aux_hash_le)
+        else:
+            leaves.append(dsha256(b"lc2-aux-slot" + struct.pack("<I", i)))
+    branch = []
+    idx = index
+    level = leaves
+    while len(level) > 1:
+        branch.append(level[idx ^ 1])
+        nxt = []
+        for i in range(0, len(level), 2):
+            nxt.append(hash_pair(level[i], level[i + 1]))
+        level = nxt
+        idx >>= 1
+    return level[0], branch, index
+
+
+def build_parent_coinbase(aux_hash_hex: str, merkle_size: int = 1, merkle_nonce: int = 0, chain_root_be: bytes = None) -> bytes:
     # aux_hash_hex is big-endian display hex, which is the exact byte order expected in coinbase scriptSig
-    aux_hash_be = bytes.fromhex(aux_hash_hex)
-    assert len(aux_hash_be) == 32
+    if chain_root_be is None:
+        chain_root_be = bytes.fromhex(aux_hash_hex)
+    assert len(chain_root_be) == 32
     mm_magic = b"\xfa\xbe\x6d\x6d"
-    script_sig = mm_magic + aux_hash_be + struct.pack("<II", merkle_size, merkle_nonce)
+    script_sig = mm_magic + chain_root_be + struct.pack("<II", merkle_size, merkle_nonce)
 
     # Minimal legacy coinbase tx (nVersion=1, 1 input, 1 output, nLockTime=0)
     tx = struct.pack("<i", 1)
@@ -63,19 +101,31 @@ def build_parent_coinbase(aux_hash_hex: str, merkle_size: int = 1, merkle_nonce:
     return tx
 
 
-def build_auxpow_hex(
+def build_auxpow(
     aux_hash_hex: str,
     bits_hex: str,
     parent_version: int = 1,
     want_valid_pow: bool = True,
     ntime: int = None,
-) -> str:
+    merkle_size: int = 1,
+    merkle_nonce: int = 0,
+    chain_id: int = EXPECTED_CHAIN_ID,
+) -> dict:
     if ntime is None:
         ntime = int(time.time())
     bits = int(bits_hex, 16)
     target = compact_to_target(bits)
 
-    coinbase_tx = build_parent_coinbase(aux_hash_hex)
+    aux_hash_le = bytes.fromhex(aux_hash_hex)[::-1]
+    chain_root_le, chain_branch, chain_index = build_chain_merkle(
+        aux_hash_le, chain_id, merkle_size, merkle_nonce
+    )
+    coinbase_tx = build_parent_coinbase(
+        aux_hash_hex,
+        merkle_size=merkle_size,
+        merkle_nonce=merkle_nonce,
+        chain_root_be=chain_root_le[::-1],
+    )
     cb_txid = dsha256(coinbase_tx)  # internal little-endian bytes
 
     prev_hash = b"\x00" * 32
@@ -94,16 +144,64 @@ def build_auxpow_hex(
     parent_hash = dsha256(parent_hdr)
 
     # CAuxPow serialization:
-    # tx, hashBlock, vMerkleBranch (empty), nIndex (0), vChainMerkleBranch (empty), nChainIndex (0), parentBlock (80B)
+    # tx, hashBlock, vMerkleBranch (empty), nIndex (0), vChainMerkleBranch, nChainIndex, parentBlock (80B)
     auxpow = bytearray()
     auxpow += coinbase_tx
     auxpow += parent_hash
     auxpow += encode_varint(0)  # vMerkleBranch
     auxpow += struct.pack("<i", 0)  # nIndex
-    auxpow += encode_varint(0)  # vChainMerkleBranch
-    auxpow += struct.pack("<i", 0)  # nChainIndex
+    auxpow += encode_varint(len(chain_branch))
+    for node in chain_branch:
+        auxpow += node
+    auxpow += struct.pack("<i", chain_index)
     auxpow += parent_hdr
-    return auxpow.hex()
+    return {
+        "hex": auxpow.hex(),
+        "parent_hdr_hex": parent_hdr.hex(),
+        "chain_index": chain_index,
+        "chain_branch": chain_branch,
+        "merkle_size": merkle_size,
+        "merkle_nonce": merkle_nonce,
+    }
+
+
+def build_auxpow_hex(
+    aux_hash_hex: str,
+    bits_hex: str,
+    parent_version: int = 1,
+    want_valid_pow: bool = True,
+    ntime: int = None,
+) -> str:
+    return build_auxpow(
+        aux_hash_hex,
+        bits_hex,
+        parent_version=parent_version,
+        want_valid_pow=want_valid_pow,
+        ntime=ntime,
+    )["hex"]
+
+
+def assert_getblock_auxpow(node, blockhash: str, submitted_auxpow_hex: str, expect_chain_branch_len: int = None):
+    parent_hdr_hex = submitted_auxpow_hex[-160:]
+    for verbosity in (1, 2):
+        blk = node.cli("getblock", blockhash, verbosity)
+        assert "auxpow" in blk, f"getblock verbosity {verbosity} missing auxpow for {blockhash}"
+        aux = blk["auxpow"]
+        for key in ("tx", "index", "chainindex", "merklebranch", "chainmerklebranch", "parentblock"):
+            assert key in aux, f"auxpow missing {key}: {aux.keys()}"
+        assert aux["parentblock"].lower() == parent_hdr_hex.lower(), (
+            f"auxpow.parentblock mismatch: {aux['parentblock']} != {parent_hdr_hex}"
+        )
+        assert aux["index"] == 0
+        assert isinstance(aux["tx"], dict) and "hex" in aux["tx"]
+        if expect_chain_branch_len is not None:
+            assert len(aux["chainmerklebranch"]) == expect_chain_branch_len, (
+                f"Expected chainmerklebranch length {expect_chain_branch_len}, got {len(aux['chainmerklebranch'])}"
+            )
+    raw_hdr = node.cli("getblockheader", blockhash, False)
+    assert len(raw_hdr) == 160, f"getblockheader false must stay 80 bytes, got {len(raw_hdr)//2}"
+    verbose_hdr = node.cli("getblockheader", blockhash, True)
+    assert "auxpow" not in verbose_hdr, "verbose getblockheader should keep the previous header-only output"
 
 
 class Node:
@@ -229,8 +327,7 @@ def main():
             print(f"   Correctly rejected: {e}")
 
         print("4b. Verifying raw AuxPoW block via submitblock is rejected at height 149 (< 150)...")
-        # Build a valid block at height 149 by taking a template from generatetoaddress? Even simpler:
-        # Take block 148's hash, build a minimal coinbase with BIP34 height 149, version=(0x02c2<<16)|0x104, attach valid AuxPoW, submit!
+        # Take block 148's hash, build a minimal coinbase with BIP34 height 149, version=(chainid<<16)|0x104, attach valid AuxPoW, submit!
         prev_hash_148 = n1.cli("getbestblockhash")
         prev_hdr_148 = n1.cli("getblockheader", prev_hash_148, True)
         # Build coinbase with BIP34 height 149 (0x95 -> CScriptNum(149) = 0x02 0x95 0x00)
@@ -294,7 +391,7 @@ def main():
         assert n1.cli("getblockcount") == 149
         print("   Correctly rejected AuxPoW with parent matching our chain ID.")
 
-        print("7c. Testing rejection of AuxPoW block with WRONG aux chain ID (98 / DOGE instead of 706)...")
+        print("7c. Testing rejection of AuxPoW block with WRONG aux chain ID (98 / DOGE instead of 7205)...")
         prev_hash_149 = n1.cli("getbestblockhash")
         prev_hdr_149 = n1.cli("getblockheader", prev_hash_149, True)
         cb_script_150 = bytes([0x02, 150, 0x00, 0x01, 0x01])
@@ -330,7 +427,8 @@ def main():
         print(f"   Correctly rejected AuxPoW block with wrong chain ID: {rej_wrong_cid}")
 
         print("8. Submitting VALID AuxPoW block at height 150 via submitauxblock and verifying P2P relay to node2...")
-        valid_auxpow_hex = build_auxpow_hex(aux_tpl["hash"], aux_tpl["bits"], parent_version=1, want_valid_pow=True)
+        valid_auxpow = build_auxpow(aux_tpl["hash"], aux_tpl["bits"], parent_version=1, want_valid_pow=True)
+        valid_auxpow_hex = valid_auxpow["hex"]
         accepted = n1.cli("submitauxblock", aux_tpl["hash"], valid_auxpow_hex)
         assert accepted is True, f"Expected True from submitauxblock, got {accepted}"
         wait_sync(n1, n2, 150)
@@ -340,25 +438,31 @@ def main():
         hdr150_n2 = n2.cli("getblockheader", tip150, True)
         raw_hdr150_n1 = n1.cli("getblockheader", tip150, False)
         raw_hdr150_n2 = n2.cli("getblockheader", tip150, False)
-        assert hdr150_n1["versionHex"] == "02c20104", f"Unexpected versionHex: {hdr150_n1['versionHex']}"
+        assert hdr150_n1["versionHex"] == EXPECTED_VERSION_HEX, f"Unexpected versionHex: {hdr150_n1['versionHex']}"
         assert hdr150_n1["hash"] == hdr150_n2["hash"]
         assert len(raw_hdr150_n1) == 160 and raw_hdr150_n1 == raw_hdr150_n2, (
             f"getblockheader false must return 80-byte (160 hex char) pure header, got len={len(raw_hdr150_n1)}"
         )
+        assert_getblock_auxpow(n1, tip150, valid_auxpow_hex, expect_chain_branch_len=0)
+        assert_getblock_auxpow(n2, tip150, valid_auxpow_hex, expect_chain_branch_len=0)
         print(f"   Block 150 accepted & relayed via P2P! hash={tip150}, versionHex={hdr150_n1['versionHex']}, raw_header_bytes={len(raw_hdr150_n1)//2}")
+        print("   getblock auxpow.parentblock matches the submitted parent header.")
 
         print("9. Testing legacy getauxblock submission at height 151...")
         aux_tpl_151 = n1.cli("createauxblock", addr1)
-        valid_auxpow_151 = build_auxpow_hex(aux_tpl_151["hash"], aux_tpl_151["bits"], parent_version=1, want_valid_pow=True)
-        accepted_151 = n1.cli("getauxblock", aux_tpl_151["hash"], valid_auxpow_151)
+        valid_auxpow_151 = build_auxpow(aux_tpl_151["hash"], aux_tpl_151["bits"], parent_version=1, want_valid_pow=True)
+        accepted_151 = n1.cli("getauxblock", aux_tpl_151["hash"], valid_auxpow_151["hex"])
         assert accepted_151 is True
         wait_sync(n1, n2, 151)
+        assert_getblock_auxpow(n1, aux_tpl_151["hash"], valid_auxpow_151["hex"], expect_chain_branch_len=0)
         print(f"   Block 151 accepted via getauxblock & relayed via P2P! hash={aux_tpl_151['hash']}")
 
         print("10. Verifying standalone legacy Scrypt block is still accepted after height 150 (height 152)...")
         legacy_152 = n1.cli("generatetoaddress", 1, addr1)[0]
         wait_sync(n1, n2, 152)
         hdr152 = n1.cli("getblockheader", legacy_152, True)
+        legacy_json = n1.cli("getblock", legacy_152, 1)
+        assert "auxpow" not in legacy_json, "Non-AuxPoW getblock output must not include auxpow"
         print(f"   Standalone Scrypt block 152 accepted & relayed! hash={legacy_152}, versionHex={hdr152['versionHex']}")
 
         print("11. Verifying wallet RPCs (getbalance, sendtoaddress) + confirming tx inside an AuxPoW block...")
@@ -369,12 +473,45 @@ def main():
         print(f"   Sent 12.5 LC2 from node1 to node2: txid={txid}")
         # Mine block 153 as an AuxPoW block to confirm the wallet tx
         aux_tpl_153 = n1.cli("createauxblock", addr1)
-        valid_auxpow_153 = build_auxpow_hex(aux_tpl_153["hash"], aux_tpl_153["bits"], parent_version=1, want_valid_pow=True)
-        assert n1.cli("submitauxblock", aux_tpl_153["hash"], valid_auxpow_153) is True
+        valid_auxpow_153 = build_auxpow(aux_tpl_153["hash"], aux_tpl_153["bits"], parent_version=1, want_valid_pow=True)
+        assert n1.cli("submitauxblock", aux_tpl_153["hash"], valid_auxpow_153["hex"]) is True
         wait_sync(n1, n2, 153)
         bal2_after = n2.cli("getbalance", wallet="w2")
         assert abs(bal2_after - (bal2_before + 12.5)) < 1e-8, f"Expected node2 balance 12.5, got {bal2_after}"
+        assert_getblock_auxpow(n1, aux_tpl_153["hash"], valid_auxpow_153["hex"], expect_chain_branch_len=0)
         print(f"   Transaction confirmed in AuxPoW block 153! node2 balance: {bal2_before} -> {bal2_after}")
+
+        print("12. Submitting a multi-chain merkle-tree AuxPoW block (size 16) at height 154...")
+        aux_tpl_154 = n1.cli("createauxblock", addr1)
+        merkle_size = 16
+        merkle_nonce = 0
+        multi_auxpow = build_auxpow(
+            aux_tpl_154["hash"],
+            aux_tpl_154["bits"],
+            parent_version=1,
+            want_valid_pow=True,
+            merkle_size=merkle_size,
+            merkle_nonce=merkle_nonce,
+        )
+        expected_index = get_expected_index(merkle_nonce, EXPECTED_CHAIN_ID, 4)
+        assert multi_auxpow["chain_index"] == expected_index
+        # The 4-coin set {DOGE, SOQ, PEP, DC2} plus LC2 must occupy distinct slots at tree size 16.
+        peer_ids = {"DOGE": 98, "SOQ": 21329, "PEP": 63, "DC2": 7479, "LC2": EXPECTED_CHAIN_ID}
+        slots = {name: get_expected_index(merkle_nonce, cid, 4) for name, cid in peer_ids.items()}
+        assert len(set(slots.values())) == 5, f"Slot collision in 16-slot tree: {slots}"
+        doge_slot_size2 = get_expected_index(merkle_nonce, 98, 1)
+        lc2_slot_size2 = get_expected_index(merkle_nonce, EXPECTED_CHAIN_ID, 1)
+        assert doge_slot_size2 != lc2_slot_size2, "LC2 must not share Dogecoin's slot at tree size 2"
+        accepted_154 = n1.cli("submitauxblock", aux_tpl_154["hash"], multi_auxpow["hex"])
+        assert accepted_154 is True, f"Expected True for multi-chain AuxPoW, got {accepted_154}"
+        wait_sync(n1, n2, 154)
+        blk154 = n1.cli("getblock", aux_tpl_154["hash"], 1)
+        assert_getblock_auxpow(n1, aux_tpl_154["hash"], multi_auxpow["hex"], expect_chain_branch_len=4)
+        assert blk154["auxpow"]["chainindex"] == expected_index
+        print(
+            f"   Multi-chain AuxPoW block 154 accepted! chainindex={expected_index}, "
+            f"branch_len=4, slots={slots}"
+        )
 
         print("\nALL REGTEST AUXPOW + P2P + WALLET TESTS PASSED!")
     finally:
