@@ -88,7 +88,7 @@ public:
         consensus.NewDiffForkHeight = 62585;
 
         // AuxPoW (merged mining) parameters
-        consensus.nAuxpowChainId = 0x02c2; // 706 (unused Scrypt merged-mining chain ID)
+        consensus.nAuxpowChainId = 0x1c25; // 7205 (unused Scrypt merged-mining chain ID)
         consensus.nAuxpowStartHeight = 165000;
         consensus.fStrictChainId = true;
         consensus.nRuleChangeActivationThreshold = 6048; // 75% of 8064
@@ -134,7 +134,7 @@ public:
         assert(consensus.hashGenesisBlock == uint256S("0xfefb8200c7da35576d1d54ede22de1e69f5d8a5ee598b7535548d9632b367e3b"));
         assert(genesis.hashMerkleRoot == uint256S("0xbb7a5243d5c94af0f9c6f6b1f4d633396552c6e1f23629853c7abd62c54e411c"));
 
-        // Community DNS seed (lc2-seed.shed-p00l.com -> Helsinki 5.222.39.105, Houston 108.165.15.103)
+        // Community DNS seed (lc2-seed.shed-p00l.com -> Helsinki 5.222.39.105)
         vSeeds.emplace_back("lc2-seed.shed-p00l.com");
 
         base58Prefixes[PUBKEY_ADDRESS] = std::vector<unsigned char>(1,48);
@@ -147,7 +147,7 @@ public:
         bech32_hrp = "lc2";
         mweb_hrp = "lc2mweb";
 
-        // Fixed seed IPs (defined in src/chainparamsseeds.h; community seeds Helsinki and Houston listed first):
+        // Fixed seed IPs (defined in src/chainparamsseeds.h; community seed Helsinki listed first):
         vFixedSeeds = std::vector<uint8_t>(std::begin(chainparams_seed_main), std::end(chainparams_seed_main));
 
         fDefaultConsistencyChecks = false;
@@ -203,7 +203,7 @@ public:
         consensus.NewDiffForkHeight = 150;
 
         // AuxPoW (merged mining) parameters
-        consensus.nAuxpowChainId = 0x02c2; // 706
+        consensus.nAuxpowChainId = 0x1c25; // 7205
         consensus.nAuxpowStartHeight = 150;
         consensus.fStrictChainId = true;
         consensus.nRuleChangeActivationThreshold = 1512; // 75% for testchains
@@ -304,7 +304,7 @@ public:
         consensus.NewDiffForkHeight = 150;
 
         // AuxPoW (merged mining) parameters
-        consensus.nAuxpowChainId = 0x02c2; // 706
+        consensus.nAuxpowChainId = 0x1c25; // 7205
         consensus.nAuxpowStartHeight = 150;
         consensus.fStrictChainId = true;
         consensus.nRuleChangeActivationThreshold = 108; // 75% for testchains

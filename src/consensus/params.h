@@ -116,7 +116,7 @@ struct Params {
     std::vector<uint8_t> signet_challenge;
 
     /** AuxPoW (merged mining) consensus parameters */
-    int32_t nAuxpowChainId{0x02c2};
+    int32_t nAuxpowChainId{0x1c25};
     int nAuxpowStartHeight{0};
     bool fStrictChainId{true};
 };

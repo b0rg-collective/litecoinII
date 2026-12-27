@@ -1,5 +1,7 @@
 # LC2 v0.21.7.0 multi-coin merge-mining test
 
+`v0.21.7.1` addresses the two issues recorded below: `getblock` now returns Dogecoin-compatible `auxpow` data, and the AuxPoW chain ID is changed from 706 so it no longer shares Dogecoin's slot in trees of 32 slots or fewer.
+
 This document records a private regtest test of merged mining (AuxPoW) for
 LitecoinII Core `v0.21.7.0`, run on 27 December 2026. It used the released
 `v0.21.7.0` portable Linux binaries (SHA256 of the archive
