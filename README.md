@@ -53,9 +53,9 @@ LitecoinII network.
   (`6031cd297f3533cff5025c71cc4cb286746faf12d43d276f31759f927259681e`).
 - Replaced the dead `seeds*.lc2.online` DNS seeds with the community DNS seed
   `lc2-seed.shed-p00l.com`.
-- Added live fixed seeds:
-  - `5.222.39.105:9223` (Helsinki)
-  - `108.165.15.103:9223` (Houston)
+- Added the fixed seed `5.222.39.105:9223` (Helsinki). The built-in fixed
+  seed list in the `v0.21.7.0` binaries also still contains
+  `108.165.15.103:9223` (Houston), but Houston is not running an LC2 node.
 
 ### Wallet compatibility
 
@@ -78,18 +78,49 @@ This release keeps the existing LitecoinII chain and wallet formats unchanged:
   produce or accept AuxPoW blocks, and should check the MWEB pegout and
   extradata rules that activate at the same height.
 
+### Upgrade requirement
+
+`v0.21.7.0` is a **hard fork at height 165,000**. Every node, pool, exchange
+and wallet should upgrade to `v0.21.7.0` before that height. Nodes left on
+`v0.21.6.0` or older will reject AuxPoW blocks and split off onto a separate
+chain.
+
+### Multi-coin merge-mining test
+
+A private regtest run used the released `v0.21.7.0` binaries with Miningcore
+(the multi-aux build used by the Shed pool), with Litecoin as the parent chain
+and Dogecoin, Soqucoin and LC2 as auxiliary chains. LC2 accepted 6 AuxPoW
+blocks from that shared parent work while MWEB was active, one of them
+containing an MWEB transaction, and a second LC2 node synced them over P2P.
+Dogecoin and Soqucoin accepted their own AuxPoW blocks from the same work.
+One pool-integration gap was found: Miningcore could not confirm the LC2
+blocks for payout accounting, because LC2 `getblock` does not return the
+`auxpow` data that Dogecoin and Soqucoin return. Details, chain IDs and pool
+configuration notes are in
+[doc/auxpow-merge-mining-test.md](doc/auxpow-merge-mining-test.md).
+
 ## Downloads
 
-Linux x86_64 binaries for `v0.21.7.0` are attached to the
+The `v0.21.7.0` binaries are attached to the
 [v0.21.7.0 release](https://github.com/b0rg-collective/litecoinII/releases/tag/v0.21.7.0)
 together with `SHA256SUMS.txt`. Verify the checksums before running a binary.
+
+- **Linux x86_64, portable (recommended for most servers):**
+  `lc2-v0.21.7.0-linux-x86_64-portable.tgz`. Runs on Ubuntu 20.04+, Debian 11+
+  and newer Linux x86_64 systems without extra runtime packages. Includes
+  `litecoinIId`, `litecoinII-cli` and `litecoinII-tx`.
+- **Linux x86_64, modern glibc:** `lc2-v0.21.7.0-linux-x86_64.tgz`. For newer
+  systems with glibc 2.38 or later (for example Ubuntu 24.04 or Debian 13).
+  Includes `litecoinIId`, `litecoinII-cli` and `litecoinII-tx`.
+- **Windows 64-bit:** `lc2-v0.21.7.0-win64.zip`. Includes the desktop wallet
+  `litecoinII-qt.exe`, plus `litecoinIId.exe`, `litecoinII-cli.exe` and
+  `litecoinII-tx.exe`.
 
 ## Seeds and addnodes
 
 ```
 seednode=lc2-seed.shed-p00l.com
 addnode=5.222.39.105:9223
-addnode=108.165.15.103:9223
 ```
 
 The older `nodeNN.lc2.online` addnodes listed in earlier versions of this
