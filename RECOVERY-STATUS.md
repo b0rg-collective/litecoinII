@@ -1,3 +1,13 @@
+> **Historical provenance notice (added for v0.21.7.0).** The document below is
+> preserved unchanged as the historical record of
+> [@OBitsPlease](https://github.com/OBitsPlease)'s LitecoinII Core `v0.21.6.0`
+> source recovery, including its statements about maintainership and release
+> status at that time. `v0.21.7.0` and later releases in
+> [b0rg-collective/litecoinII](https://github.com/b0rg-collective/litecoinII)
+> are an independent community maintenance fork by **B0RG Collective**, built
+> on that recovery. They are not releases by @OBitsPlease. See
+> [README.md](README.md) for the current status of this fork.
+
 # LitecoinII Recovery Status
 
 Updated: 2026-10-10

@@ -1,81 +1,114 @@
-LitecoinII Core
-===============
+LitecoinII Core — Community Maintenance Fork
+=============================================
 
-> **Recovery status:** This tree was recovered from a source archive after the
-> original repository became unavailable. It is not yet verified as canonical.
-> See [RECOVERY-PROVENANCE.md](RECOVERY-PROVENANCE.md) before building,
-> publishing, or distributing binaries.
+> **Community maintenance fork.** This repository,
+> [b0rg-collective/litecoinII](https://github.com/b0rg-collective/litecoinII),
+> is a community maintenance fork maintained by **B0RG Collective**. It builds
+> on the LitecoinII Core `v0.21.6.0` source recovery published by
+> [@OBitsPlease](https://github.com/OBitsPlease)
+> ([OBitsPlease/litecoinii-core](https://github.com/OBitsPlease/litecoinii-core)).
+> It is **not** an official release of @OBitsPlease or of the original
+> LitecoinII developers, and it is not endorsed by them unless they say so.
+> The current release of this fork is **`v0.21.7.0`**.
+>
+> The recovery notes from the `v0.21.6.0` source are kept unchanged for
+> provenance in [RECOVERY-STATUS.md](RECOVERY-STATUS.md) and
+> [RECOVERY-PROVENANCE.md](RECOVERY-PROVENANCE.md). Those documents describe
+> the earlier recovery effort, not this fork.
 
-> **Active maintenance:** The LC2 recovery and maintenance effort is active as
-> of October 2026. [@OBitsPlease](https://github.com/OBitsPlease) is the
-> current and sole authorized maintainer of this repository. The former
-> developer is not involved and is not authorized to represent this recovery
-> effort. Current status and guidance for pools and exchanges are in
-> [RECOVERY-STATUS.md](RECOVERY-STATUS.md).
-
-LitecoinII (LC2) Core integration/staging tree.
-
-Active recovery repository:
-https://github.com/OBitsPlease/litecoinii-core
+Live block explorer: https://lc2-explorer.shed-p00l.com/
 
 Community: https://discord.gg/v4YGTDt65
 
-What is LitecoinII?
--------------------
+## What is LitecoinII?
 
-LitecoinII (LC2) is a peer-to-peer digital currency derived from the Litecoin codebase.
+LitecoinII (LC2) is a peer-to-peer digital currency derived from the Litecoin
+Core codebase. It is a Scrypt-based blockchain with MWEB (MimbleWimble
+Extension Blocks), and it uses the same address formats as the existing
+LitecoinII network.
 
-The goal of LitecoinII is to provide a clean, modern Scrypt-based blockchain built from the latest stable Litecoin Core release, while remaining fully open-source and community-driven.
+## What's new in v0.21.7.0
 
-Like LitecoinII, LitecoinII enables fast and low-cost payments anywhere in the world without relying on a central authority. Transactions are verified by network nodes through cryptography and recorded on a distributed public ledger known as the blockchain.
+### AuxPoW (merged mining with Litecoin / Scrypt)
 
-This software allows anyone to run a full node, validate transactions, and participate in securing the LitecoinII network.
+- AuxPoW chain ID: `0x02c2` (`706`)
+- `VERSION_AUXPOW = 0x100` (bit 8 of the block version)
+- `fStrictChainId = true` (an AuxPoW block must carry this chain's ID)
+- Mainnet activation height: **165,000**
+- Standalone Scrypt blocks remain valid alongside AuxPoW blocks after
+  activation. AuxPoW blocks are rejected before height 165,000.
 
-LitecoinII also explores the idea of giving a new generation of users and developers the opportunity to participate in a Scrypt-based blockchain from its early stages, similar to what early participants experienced with LitecoinII.
+### Security: MWEB hardening backported from Litecoin Core
 
-License
--------
+- Backports the MWEB hardening and consensus fixes from Litecoin Core
+  `v0.21.5.6` through `v0.21.5.8`.
+- The MWEB pegout and extradata feature activations are scheduled at the same
+  coordinated mainnet height, **165,000**.
 
-LitecoinII Core is released under the terms of the MIT license.
+### Network and seeds
 
-See [COPYING](COPYING) for more information or https://opensource.org/licenses/MIT.
+- Fixed the height-0 checkpoint so it matches the actual mainnet genesis hash
+  (`fefb8200c7da35576d1d54ede22de1e69f5d8a5ee598b7535548d9632b367e3b`).
+- Added a verified mainnet checkpoint at height **152,700**
+  (`6031cd297f3533cff5025c71cc4cb286746faf12d43d276f31759f927259681e`).
+- Replaced the dead `seeds*.lc2.online` DNS seeds with the community DNS seed
+  `lc2-seed.shed-p00l.com`.
+- Added live fixed seeds:
+  - `5.222.39.105:9223` (Helsinki)
+  - `108.165.15.103:9223` (Houston)
 
-LitecoinII is derived from the LitecoinII Core project and therefore inherits its open source licensing model.
+### Wallet compatibility
 
-Development Process
--------------------
+This release keeps the existing LitecoinII chain and wallet formats unchanged:
 
-The `master` branch tracks upstream LitecoinII development and is kept synchronized with the LitecoinII repository when possible.
+- Address prefixes are unchanged: `L` (P2PKH), `3` (P2SH), `M`
+  (P2SH-wrapped), bech32 `lc2`, and MWEB `lc2mweb`.
+- Keys, the genesis block, and the existing RPCs are preserved.
+- Existing `wallet.dat` files continue to work.
+- Compatible with **Subspace Wallet**.
 
-We started with the `0.21.0.4` branch. Now, the `0.21.5.5` branch contains the LitecoinII implementation derived from LitecoinII Core v0.21.5.5.
+### Pool and Mining-Dutch upgrade notes
 
-Release tags are created periodically to mark stable versions of LitecoinII Core.
+- AuxPoW mining RPCs: `createauxblock`, `submitauxblock`, `getauxblock`.
+- `getblockheader <hash> false` returns the standard 80-byte pure header
+  (no AuxPoW data), for compatibility with eIquidus and ElectrumX.
+- `MIN_PEER_PROTO_VERSION = 31800`, so a `v0.21.7.0` node can still sync
+  pre-fork blocks from `v0.21.6.0` peers.
+- Pools should upgrade their nodes before height 165,000 if they intend to
+  produce or accept AuxPoW blocks, and should check the MWEB pegout and
+  extradata rules that activate at the same height.
 
+## Downloads
 
--------
-## Dnsseeder: 
-```fix
-seednode=seeds.lc2.online
+Linux x86_64 binaries for `v0.21.7.0` are attached to the
+[v0.21.7.0 release](https://github.com/b0rg-collective/litecoinII/releases/tag/v0.21.7.0)
+together with `SHA256SUMS.txt`. Verify the checksums before running a binary.
+
+## Seeds and addnodes
+
+```
+seednode=lc2-seed.shed-p00l.com
+addnode=5.222.39.105:9223
+addnode=108.165.15.103:9223
 ```
 
--------
-## Addnodes:
-```fix
-addnode=node01.lc2.online
-addnode=node02.lc2.online
-addnode=node03.lc2.online
-addnode=node04.lc2.online
-addnode=node05.lc2.online
-addnode=node06.lc2.online
-addnode=node07.lc2.online
-addnode=node08.lc2.online
-addnode=node09.lc2.online
-addnode=node10.lc2.online
-addnode=node11.lc2.online
-addnode=node12.lc2.online
-addnode=node13.lc2.online
-addnode=node14.lc2.online
-addnode=node15.lc2.online
-addnode=node16.lc2.online
-addnode=node17.lc2.online
-```
+The older `nodeNN.lc2.online` addnodes listed in earlier versions of this
+README belonged to the previous project infrastructure and are no longer
+listed here.
+
+## Attribution
+
+- **Litecoin Core** developers, whose codebase LitecoinII is derived from, and
+  whose `v0.21.5.6`–`v0.21.5.8` MWEB fixes are backported here.
+- **Bitcoin Core** developers, the upstream of Litecoin Core.
+- The **original LitecoinII developers**, who created LitecoinII.
+- **[@OBitsPlease](https://github.com/OBitsPlease)**, for the `v0.21.6.0`
+  source recovery that this fork builds on.
+- **B0RG Collective**, community maintenance of `v0.21.7.0` and later in this
+  repository.
+
+## License
+
+LitecoinII Core is released under the terms of the MIT license. See
+[COPYING](COPYING) for more information or
+https://opensource.org/licenses/MIT.
