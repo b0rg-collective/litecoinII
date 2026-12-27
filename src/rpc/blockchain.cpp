@@ -1018,7 +1018,7 @@ static RPCHelpMan getblockheader()
     if (!fVerbose)
     {
         CDataStream ssBlock(SER_NETWORK, PROTOCOL_VERSION);
-        ssBlock << pblockindex->GetBlockHeader();
+        ssBlock << static_cast<const CPureBlockHeader&>(pblockindex->GetBlockHeader());
         std::string strHex = HexStr(ssBlock);
         return strHex;
     }

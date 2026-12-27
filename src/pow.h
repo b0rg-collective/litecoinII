@@ -21,4 +21,7 @@ unsigned int LwmaCalculateNextWorkRequired(const CBlockIndex* pindexLast, const 
 /** Check whether a block hash satisfies the proof-of-work requirement specified by nBits */
 bool CheckProofOfWork(uint256 hash, unsigned int nBits, const Consensus::Params&);
 
+/** Check whether a block header (standard Scrypt or AuxPoW) satisfies proof-of-work */
+bool CheckProofOfWork(const CBlockHeader& block, const Consensus::Params&);
+
 #endif // BITCOIN_POW_H

@@ -1118,6 +1118,7 @@ public:
         return nSize;
     }
 
+    int GetType() const { return SER_NETWORK; }
     int GetVersion() const { return nVersion; }
 };
 

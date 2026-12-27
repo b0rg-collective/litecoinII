@@ -86,6 +86,12 @@ public:
         consensus.fPowAllowMinDifficultyBlocks = false;
         consensus.fPowNoRetargeting = false;
         consensus.NewDiffForkHeight = 62585;
+
+        // AuxPoW (merged mining) parameters
+        consensus.nAuxpowChainId = 0x02c2; // 706 (unused Scrypt merged-mining chain ID)
+        // TODO: set final mainnet activation height after confirming live tip & pool timeline (recommend 2-4 weeks lead time)
+        consensus.nAuxpowStartHeight = 200000;
+        consensus.fStrictChainId = true;
         consensus.nRuleChangeActivationThreshold = 6048; // 75% of 8064
         consensus.nMinerConfirmationWindow = 8064; // nPowTargetTimespan / nPowTargetSpacing * 4
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].bit = 28;
@@ -127,6 +133,11 @@ public:
         assert(consensus.hashGenesisBlock == uint256S("0xfefb8200c7da35576d1d54ede22de1e69f5d8a5ee598b7535548d9632b367e3b"));
         assert(genesis.hashMerkleRoot == uint256S("0xbb7a5243d5c94af0f9c6f6b1f4d633396552c6e1f23629853c7abd62c54e411c"));
 
+        // Community DNS seeds:
+        // TODO: add your community DNS seed hostnames here before tagging a release, e.g.:
+        // vSeeds.emplace_back("seed1.your-lc2-domain.org");
+        // vSeeds.emplace_back("seed2.your-lc2-domain.org");
+        // Legacy upstream DNS seeds (retained as fallback during transition):
         vSeeds.emplace_back("seeds.lc2.online");
         vSeeds.emplace_back("seeds02.lc2.online");
         vSeeds.emplace_back("seeds03.lc2.online");
@@ -141,6 +152,8 @@ public:
         bech32_hrp = "lc2";
         mweb_hrp = "lc2mweb";
 
+        // Fixed seed IPs (defined in src/chainparamsseeds.h — update chainparams_seed_main
+        // via contrib/seeds/makeseeds.py or add community seed IPs before tagging a release):
         vFixedSeeds = std::vector<uint8_t>(std::begin(chainparams_seed_main), std::end(chainparams_seed_main));
 
         fDefaultConsistencyChecks = false;
@@ -150,10 +163,12 @@ public:
 
         checkpointData = {
             {
-                {  0, uint256S("0x75f7264943235ab87e5fa07665cf734856f3d17bcbd4ad14974eef0b335c19fc")},
+                // Fixed height-0 checkpoint to match actual mainnet genesis hash
+                {  0, uint256S("0xfefb8200c7da35576d1d54ede22de1e69f5d8a5ee598b7535548d9632b367e3b")},
                 {  101, uint256S("0x176781a7b561718e589495564ca5b8f141f8dabc173da45b10c04d421e50e5ec")},
                 {  9779, uint256S("0xefa96d75b5ded1fdfc3b6d170d3a92970fcebd5ac0073a1789c96abfd24b797d")},
                 {  40803, uint256S("0xb71c9b96377c336842c038743eacd8d21084782314afa6f899514f8c1b48df63")},
+                // TODO: add a fresh pre-fork checkpoint near live mainnet tip before tagging release
                 {  45526, uint256S("0xaf87867f08bf8bcdf07883d0091c4784ed318ac7268ee27f3f0f54cba2838d0c")},
                 {  49700, uint256S("0x1c39732cb987f7db6c7060a5419245e3f762ee579c7a3afed58df9c1e9ce831e")},
                 {  62560, uint256S("0x213556cb95def4da9cc0746fbd1a58ff55fcc95cbfe200eaebc9c747c2c16092")},
@@ -192,6 +207,11 @@ public:
         consensus.fPowAllowMinDifficultyBlocks = true;
         consensus.fPowNoRetargeting = false;
         consensus.NewDiffForkHeight = 150;
+
+        // AuxPoW (merged mining) parameters
+        consensus.nAuxpowChainId = 0x02c2; // 706
+        consensus.nAuxpowStartHeight = 150;
+        consensus.fStrictChainId = true;
         consensus.nRuleChangeActivationThreshold = 1512; // 75% for testchains
         consensus.nMinerConfirmationWindow = 2016; // nPowTargetTimespan / nPowTargetSpacing
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].bit = 28;
@@ -286,6 +306,11 @@ public:
         consensus.fPowAllowMinDifficultyBlocks = true;
         consensus.fPowNoRetargeting = true;
         consensus.NewDiffForkHeight = 150;
+
+        // AuxPoW (merged mining) parameters
+        consensus.nAuxpowChainId = 0x02c2; // 706
+        consensus.nAuxpowStartHeight = 150;
+        consensus.fStrictChainId = true;
         consensus.nRuleChangeActivationThreshold = 108; // 75% for testchains
         consensus.nMinerConfirmationWindow = 144; // Faster than normal for regtest (144 instead of 2016)
 

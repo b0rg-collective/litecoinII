@@ -9,6 +9,7 @@
 #include <chain.h>
 #include <primitives/block.h>
 #include <uint256.h>
+#include <util/system.h>
 
 unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHeader *pblock, const Consensus::Params& params)
 {
@@ -174,4 +175,24 @@ bool CheckProofOfWork(uint256 hash, unsigned int nBits, const Consensus::Params&
         return false;
 
     return true;
+}
+
+bool CheckProofOfWork(const CBlockHeader& block, const Consensus::Params& params)
+{
+    if (block.IsAuxpow()) {
+        if (params.fStrictChainId && block.GetChainId() != params.nAuxpowChainId) {
+            return error("%s : AuxPOW block has wrong chain ID (got %d, expected %d)",
+                         __func__, block.GetChainId(), params.nAuxpowChainId);
+        }
+        if (!block.auxpow) {
+            return error("%s : AuxPOW flag set in header but auxpow data is missing", __func__);
+        }
+        std::string err;
+        if (!block.auxpow->Check(block.GetHash(), block.GetChainId(), params, &err)) {
+            return error("%s : AuxPOW is not valid (%s)", __func__, err);
+        }
+        return CheckProofOfWork(block.auxpow->getParentBlockPoWHash(), block.nBits, params);
+    }
+
+    return CheckProofOfWork(block.GetPoWHash(), block.nBits, params);
 }

@@ -3265,7 +3265,15 @@ void PeerManager::ProcessMessage(CNode& pfrom, const std::string& msg_type, CDat
         LogPrint(BCLog::NET, "getheaders %d to %s from peer=%d\n", (pindex ? pindex->nHeight : -1), hashStop.IsNull() ? "end" : hashStop.ToString(), pfrom.GetId());
         for (; pindex; pindex = ::ChainActive().Next(pindex))
         {
-            vHeaders.push_back(pindex->GetBlockHeader());
+            CBlockHeader header;
+            if ((pindex->nVersion & CPureBlockHeader::VERSION_AUXPOW) != 0) {
+                if (!ReadBlockHeaderFromDisk(header, pindex, m_chainparams.GetConsensus())) {
+                    break;
+                }
+            } else {
+                header = pindex->GetBlockHeader();
+            }
+            vHeaders.push_back(std::move(header));
             if (--nLimit <= 0 || pindex->GetBlockHash() == hashStop)
                 break;
         }
@@ -4582,14 +4590,32 @@ bool PeerManager::SendMessages(CNode* pto)
                     pBestIndex = pindex;
                     if (fFoundStartingHeader) {
                         // add this to the headers message
-                        vHeaders.push_back(pindex->GetBlockHeader());
+                        CBlockHeader header;
+                        if ((pindex->nVersion & CPureBlockHeader::VERSION_AUXPOW) != 0) {
+                            if (!ReadBlockHeaderFromDisk(header, pindex, m_chainparams.GetConsensus())) {
+                                fRevertToInv = true;
+                                break;
+                            }
+                        } else {
+                            header = pindex->GetBlockHeader();
+                        }
+                        vHeaders.push_back(std::move(header));
                     } else if (PeerHasHeader(&state, pindex)) {
                         continue; // keep looking for the first new block
                     } else if (pindex->pprev == nullptr || PeerHasHeader(&state, pindex->pprev)) {
                         // Peer doesn't have this header but they do have the prior one.
                         // Start sending headers.
                         fFoundStartingHeader = true;
-                        vHeaders.push_back(pindex->GetBlockHeader());
+                        CBlockHeader header;
+                        if ((pindex->nVersion & CPureBlockHeader::VERSION_AUXPOW) != 0) {
+                            if (!ReadBlockHeaderFromDisk(header, pindex, m_chainparams.GetConsensus())) {
+                                fRevertToInv = true;
+                                break;
+                            }
+                        } else {
+                            header = pindex->GetBlockHeader();
+                        }
+                        vHeaders.push_back(std::move(header));
                     } else {
                         // Peer doesn't have this header or the prior one -- nothing will
                         // connect, so bail out.

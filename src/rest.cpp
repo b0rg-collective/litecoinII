@@ -192,7 +192,7 @@ static bool rest_headers(const util::Ref& context,
     case RetFormat::BINARY: {
         CDataStream ssHeader(SER_NETWORK, PROTOCOL_VERSION);
         for (const CBlockIndex *pindex : headers) {
-            ssHeader << pindex->GetBlockHeader();
+            ssHeader << static_cast<const CPureBlockHeader&>(pindex->GetBlockHeader());
         }
 
         std::string binaryHeader = ssHeader.str();
@@ -204,7 +204,7 @@ static bool rest_headers(const util::Ref& context,
     case RetFormat::HEX: {
         CDataStream ssHeader(SER_NETWORK, PROTOCOL_VERSION);
         for (const CBlockIndex *pindex : headers) {
-            ssHeader << pindex->GetBlockHeader();
+            ssHeader << static_cast<const CPureBlockHeader&>(pindex->GetBlockHeader());
         }
 
         std::string strHex = HexStr(ssHeader) + "\n";

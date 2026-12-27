@@ -4,6 +4,9 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include <amount.h>
+#include <auxpow.h>
+#include <streams.h>
+#include <sync.h>
 #include <chain.h>
 #include <chainparams.h>
 #include <consensus/consensus.h>
@@ -1000,6 +1003,230 @@ static RPCHelpMan submitblock()
     };
 }
 
+
+namespace {
+
+Mutex g_auxpow_mutex;
+std::map<uint256, std::shared_ptr<CBlock>> g_auxpow_blocks GUARDED_BY(g_auxpow_mutex);
+uint256 g_auxpow_prev_hash GUARDED_BY(g_auxpow_mutex);
+unsigned int g_auxpow_extra_nonce GUARDED_BY(g_auxpow_mutex) = 0;
+
+UniValue CreateAuxBlockHelper(const JSONRPCRequest& request, const CScript& scriptPubKey)
+{
+    const NodeContext& node = EnsureNodeContext(request.context);
+    const CTxMemPool& mempool = EnsureMemPool(request.context);
+
+    if (!node.connman) {
+        throw JSONRPCError(RPC_CLIENT_P2P_DISABLED, "Error: Peer-to-peer functionality missing or disabled");
+    }
+
+    if (!Params().MineBlocksOnDemand()) {
+        if (node.connman->GetNodeCount(CConnman::CONNECTIONS_ALL) == 0) {
+            throw JSONRPCError(RPC_CLIENT_NOT_CONNECTED, PACKAGE_NAME " is not connected!");
+        }
+        if (::ChainstateActive().IsInitialBlockDownload()) {
+            throw JSONRPCError(RPC_CLIENT_IN_INITIAL_DOWNLOAD, PACKAGE_NAME " is in initial sync and waiting for blocks...");
+        }
+    }
+
+    const CBlockIndex* pindexPrev = nullptr;
+    {
+        LOCK(cs_main);
+        pindexPrev = ::ChainActive().Tip();
+    }
+    if (!pindexPrev) {
+        throw JSONRPCError(RPC_MISC_ERROR, "Chain tip not available");
+    }
+
+    const Consensus::Params& consensusParams = Params().GetConsensus();
+    const int nNextHeight = pindexPrev->nHeight + 1;
+    if (nNextHeight < consensusParams.nAuxpowStartHeight) {
+        throw JSONRPCError(RPC_MISC_ERROR, strprintf("AuxPoW is not active until height %d (current next height: %d)", consensusParams.nAuxpowStartHeight, nNextHeight));
+    }
+
+    std::unique_ptr<CBlockTemplate> pblocktemplate(BlockAssembler(mempool, Params()).CreateNewBlock(scriptPubKey));
+    if (!pblocktemplate) {
+        throw JSONRPCError(RPC_OUT_OF_MEMORY, "Out of memory creating block template");
+    }
+
+    std::shared_ptr<CBlock> pblock = std::make_shared<CBlock>(pblocktemplate->block);
+
+    // Configure AuxPoW header version: base version 4 + chain ID + VERSION_AUXPOW
+    pblock->nVersion = 4;
+    pblock->SetBaseVersion(4, consensusParams.nAuxpowChainId);
+    pblock->SetAuxpowVersion(true);
+
+    uint256 blockHash;
+    {
+        LOCK(g_auxpow_mutex);
+        if (g_auxpow_prev_hash != pindexPrev->GetBlockHash()) {
+            g_auxpow_blocks.clear();
+            g_auxpow_prev_hash = pindexPrev->GetBlockHash();
+            g_auxpow_extra_nonce = 0;
+        }
+        IncrementExtraNonce(pblock.get(), pindexPrev, g_auxpow_extra_nonce);
+        blockHash = pblock->GetHash();
+        if (g_auxpow_blocks.size() >= 128) {
+            g_auxpow_blocks.erase(g_auxpow_blocks.begin());
+        }
+        g_auxpow_blocks[blockHash] = pblock;
+    }
+
+    arith_uint256 target;
+    bool fNegative = false;
+    bool fOverflow = false;
+    target.SetCompact(pblock->nBits, &fNegative, &fOverflow);
+
+    UniValue result(UniValue::VOBJ);
+    result.pushKV("hash", blockHash.GetHex());
+    result.pushKV("chainid", pblock->GetChainId());
+    result.pushKV("previousblockhash", pblock->hashPrevBlock.GetHex());
+    result.pushKV("coinbasevalue", (int64_t)pblock->vtx[0]->vout[0].nValue);
+    result.pushKV("bits", strprintf("%08x", pblock->nBits));
+    result.pushKV("height", nNextHeight);
+    result.pushKV("target", HexStr(ArithToUint256(target)));
+    result.pushKV("_target", ArithToUint256(target).GetHex());
+    return result;
+}
+
+bool SubmitAuxBlockHelper(const JSONRPCRequest& request, const std::string& hashHex, const std::string& auxpowHex)
+{
+    uint256 hash = ParseHashV(hashHex, "hash");
+
+    std::shared_ptr<CBlock> pblock;
+    {
+        LOCK(g_auxpow_mutex);
+        auto it = g_auxpow_blocks.find(hash);
+        if (it == g_auxpow_blocks.end()) {
+            throw JSONRPCError(RPC_INVALID_PARAMETER, "Block hash unknown");
+        }
+        pblock = std::make_shared<CBlock>(*it->second);
+    }
+
+    if (!IsHex(auxpowHex)) {
+        throw JSONRPCError(RPC_DESERIALIZATION_ERROR, "AuxPow must be hex");
+    }
+
+    std::vector<unsigned char> auxpowData = ParseHex(auxpowHex);
+    CDataStream ssAuxPow(auxpowData, SER_NETWORK, PROTOCOL_VERSION);
+    auto auxpow = std::make_shared<CAuxPow>();
+    try {
+        ssAuxPow >> *auxpow;
+    } catch (const std::exception& e) {
+        throw JSONRPCError(RPC_DESERIALIZATION_ERROR, strprintf("AuxPow decode failed: %s", e.what()));
+    }
+
+    pblock->SetAuxpow(std::move(auxpow));
+    if (pblock->GetHash() != hash) {
+        throw JSONRPCError(RPC_INTERNAL_ERROR, "AuxPow changed block hash");
+    }
+
+    bool new_block = false;
+    auto sc = std::make_shared<submitblock_StateCatcher>(pblock->GetHash());
+    RegisterSharedValidationInterface(sc);
+    bool accepted = EnsureChainman(request.context).ProcessNewBlock(Params(), pblock, /* fForceProcessing */ true, /* fNewBlock */ &new_block);
+    UnregisterSharedValidationInterface(sc);
+
+    if (accepted && sc->found && sc->state.IsValid()) {
+        LOCK(g_auxpow_mutex);
+        g_auxpow_blocks.erase(hash);
+        return true;
+    }
+    if (accepted && !new_block) {
+        return true;
+    }
+    return false;
+}
+
+} // namespace
+
+static RPCHelpMan createauxblock()
+{
+    return RPCHelpMan{"createauxblock",
+        "\nCreate a new AuxPoW block template for merged mining, paying the coinbase reward to the specified address.\n",
+        {
+            {"address", RPCArg::Type::STR, RPCArg::Optional::NO, "The LitecoinII address to receive the block reward."},
+        },
+        RPCResult{
+            RPCResult::Type::OBJ, "", "",
+            {
+                {RPCResult::Type::STR_HEX, "hash", "hash of the created block"},
+                {RPCResult::Type::NUM, "chainid", "chain ID for this block"},
+                {RPCResult::Type::STR_HEX, "previousblockhash", "hash of the previous block"},
+                {RPCResult::Type::NUM, "coinbasevalue", "value of the block's coinbase in litoshis"},
+                {RPCResult::Type::STR_HEX, "bits", "compressed target of the block"},
+                {RPCResult::Type::NUM, "height", "height of the block"},
+                {RPCResult::Type::STR_HEX, "target", "target in reversed byte order (hex) for legacy merged-mining pools"},
+                {RPCResult::Type::STR_HEX, "_target", "target in standard big-endian byte order (hex)"},
+            }
+        },
+        RPCExamples{
+            HelpExampleCli("createauxblock", "\"L...\"")
+            + HelpExampleRpc("createauxblock", "\"L...\"")
+        },
+        [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
+        {
+            CTxDestination dest = DecodeDestination(request.params[0].get_str());
+            if (!IsValidDestination(dest)) {
+                throw JSONRPCError(RPC_INVALID_ADDRESS_OR_KEY, "Invalid LitecoinII address");
+            }
+            CScript scriptPubKey = GetScriptForDestination(dest);
+            return CreateAuxBlockHelper(request, scriptPubKey);
+        },
+    };
+}
+
+static RPCHelpMan submitauxblock()
+{
+    return RPCHelpMan{"submitauxblock",
+        "\nSubmit a solved AuxPoW proof for a block previously created with createauxblock.\n",
+        {
+            {"hash", RPCArg::Type::STR_HEX, RPCArg::Optional::NO, "hash of the block to submit"},
+            {"auxpow", RPCArg::Type::STR_HEX, RPCArg::Optional::NO, "serialised AuxPoW proof in hex"},
+        },
+        RPCResult{
+            RPCResult::Type::BOOL, "", "whether the submitted block was accepted"
+        },
+        RPCExamples{
+            HelpExampleCli("submitauxblock", "\"hash\" \"serialised auxpow\"")
+            + HelpExampleRpc("submitauxblock", "\"hash\", \"serialised auxpow\"")
+        },
+        [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
+        {
+            return SubmitAuxBlockHelper(request, request.params[0].get_str(), request.params[1].get_str());
+        },
+    };
+}
+
+static RPCHelpMan getauxblock()
+{
+    return RPCHelpMan{"getauxblock",
+        "\nSubmit a solved AuxPoW block (legacy wrapper; for creating a block template with a payout address, use createauxblock).\n",
+        {
+            {"hash", RPCArg::Type::STR_HEX, RPCArg::Optional::OMITTED, "hash of the block to submit"},
+            {"auxpow", RPCArg::Type::STR_HEX, RPCArg::Optional::OMITTED, "serialised AuxPoW proof in hex"},
+        },
+        RPCResult{
+            RPCResult::Type::BOOL, "", "whether the submitted block was accepted"
+        },
+        RPCExamples{
+            HelpExampleCli("getauxblock", "\"hash\" \"serialised auxpow\"")
+            + HelpExampleRpc("getauxblock", "\"hash\", \"serialised auxpow\"")
+        },
+        [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
+        {
+            if (request.params.size() == 0) {
+                throw JSONRPCError(RPC_INVALID_PARAMETER, "getauxblock without arguments is deprecated; call createauxblock <address> instead");
+            }
+            if (request.params.size() != 2) {
+                throw JSONRPCError(RPC_INVALID_PARAMETER, "getauxblock requires either 0 arguments or 2 arguments (hash, auxpow)");
+            }
+            return SubmitAuxBlockHelper(request, request.params[0].get_str(), request.params[1].get_str());
+        },
+    };
+}
+
+
 static RPCHelpMan submitheader()
 {
     return RPCHelpMan{"submitheader",
@@ -1235,6 +1462,9 @@ static const CRPCCommand commands[] =
     { "mining",             "getblocktemplate",       &getblocktemplate,       {"template_request"} },
     { "mining",             "submitblock",            &submitblock,            {"hexdata","dummy"} },
     { "mining",             "submitheader",           &submitheader,           {"hexdata"} },
+    { "mining",             "createauxblock",         &createauxblock,         {"address"} },
+    { "mining",             "submitauxblock",         &submitauxblock,         {"hash","auxpow"} },
+    { "mining",             "getauxblock",            &getauxblock,            {"hash","auxpow"} },
 
 
     { "generating",         "generatetoaddress",      &generatetoaddress,      {"nblocks","address","maxtries"} },
