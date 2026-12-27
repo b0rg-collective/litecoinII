@@ -9,9 +9,7 @@ LitecoinII Core — Community Maintenance Fork
 > ([OBitsPlease/litecoinii-core](https://github.com/OBitsPlease/litecoinii-core)).
 > It is **not** an official release of @OBitsPlease or of the original
 > LitecoinII developers, and it is not endorsed by them unless they say so.
-> The current source version of this fork is **`v0.21.7.1`**. The latest
-> published binaries remain the `v0.21.7.0` release until a later release is
-> tagged.
+> The latest published release of this fork is **`v0.21.7.1`**.
 >
 > The recovery notes from the `v0.21.6.0` source are kept unchanged for
 > provenance in [RECOVERY-STATUS.md](RECOVERY-STATUS.md) and
@@ -130,39 +128,42 @@ onto a separate chain.
 
 ### Multi-coin merge-mining test
 
-A private regtest run used the released `v0.21.7.0` binaries with Miningcore
-(the multi-aux build used by the Shed pool), with Litecoin as the parent chain
-and Dogecoin, Soqucoin and LC2 as auxiliary chains. LC2 accepted 6 AuxPoW
-blocks from that shared parent work while MWEB was active, one of them
-containing an MWEB transaction, and a second LC2 node synced them over P2P.
-Dogecoin and Soqucoin accepted their own AuxPoW blocks from the same work.
-That `v0.21.7.0` run found two issues: Miningcore could not confirm the LC2
-blocks for payout accounting, because LC2 `getblock` did not return the
-`auxpow` data that Dogecoin and Soqucoin return, and chain ID `706` collided
-with Dogecoin's AuxPoW slot unless the pool used a 64-slot tree. Details,
-chain IDs and pool configuration notes from that historical run are in
+A private regtest run tested the `v0.21.7.1` portable Linux binaries with
+Miningcore (the multi-aux build used by the Shed pool), with Litecoin as the
+parent chain and Dogecoin, Soqucoin and LC2 as auxiliary chains:
+
+- LC2 accepted 6 AuxPoW blocks (heights 433–438, chain ID `7205`) from the
+  shared Litecoin parent work using an 8-slot AuxPoW merkle tree
+  (`merkle_size = 8`, down from 64 in `v0.21.7.0`), with MWEB active and an
+  MWEB-to-MWEB transaction confirmed in AuxPoW block 434.
+- A second LC2 node synced all 6 blocks over P2P to the same best block hash.
+- Dogecoin and Soqucoin accepted 6 AuxPoW blocks each from the same work.
+- Verbose `getblock` returned Dogecoin-compatible `auxpow.parentblock` data,
+  and Miningcore recorded all 6 LC2 blocks as `auxpow` and confirmed them for
+  payouts (`status = confirmed`, `confirmationprogress = 1`) after coinbase
+  maturity with zero warnings.
+- The standalone regtest suite (`test_auxpow_regtest.py`) also passed,
+  including a 16-slot multi-chain tree containing DOGE, SOQ, PEP, DC2 and LC2
+  without slot collision.
+
+Full results for `v0.21.7.1` (and the historical `v0.21.7.0` run) are in
 [doc/auxpow-merge-mining-test.md](doc/auxpow-merge-mining-test.md).
-`v0.21.7.1` addresses those two issues in source; a Miningcore retest of
-`v0.21.7.1` has not been recorded here.
 
 ## Downloads
 
-The `v0.21.7.0` binaries are attached to the
-[v0.21.7.0 release](https://github.com/b0rg-collective/litecoinII/releases/tag/v0.21.7.0)
+The `v0.21.7.1` binaries are attached to the
+[v0.21.7.1 release](https://github.com/b0rg-collective/litecoinII/releases/tag/v0.21.7.1)
 together with `SHA256SUMS.txt`. Verify the checksums before running a binary.
-`v0.21.7.1` source is in this repository; tagged `v0.21.7.1` binaries are not
-published from this change.
 
-- **Linux x86_64, portable (recommended for most servers):**
-  `lc2-v0.21.7.0-linux-x86_64-portable.tgz`. Runs on Ubuntu 20.04+, Debian 11+
-  and newer Linux x86_64 systems without extra runtime packages. Includes
-  `litecoinIId`, `litecoinII-cli` and `litecoinII-tx`.
-- **Linux x86_64, modern glibc:** `lc2-v0.21.7.0-linux-x86_64.tgz`. For newer
-  systems with glibc 2.38 or later (for example Ubuntu 24.04 or Debian 13).
-  Includes `litecoinIId`, `litecoinII-cli` and `litecoinII-tx`.
-- **Windows 64-bit:** `lc2-v0.21.7.0-win64.zip`. Includes the desktop wallet
-  `litecoinII-qt.exe`, plus `litecoinIId.exe`, `litecoinII-cli.exe` and
-  `litecoinII-tx.exe`.
+- **Linux x86_64 (portable):**
+  `lc2-v0.21.7.1-linux-x86_64-portable.tgz`. Statically linked dependencies
+  (requires only `glibc >= 2.29`); runs on Ubuntu 20.04+, Debian 11+,
+  RHEL/Rocky/AlmaLinux 9+ and newer Linux x86_64 systems without extra runtime
+  packages. Includes `litecoinIId`, `litecoinII-cli`, `litecoinII-tx`,
+  `README.md` and `COPYING`.
+- **Windows 64-bit:** `lc2-v0.21.7.1-win64.zip`. Includes the desktop wallet
+  `litecoinII-qt.exe`, plus `litecoinIId.exe`, `litecoinII-cli.exe`,
+  `litecoinII-tx.exe`, `README.md` and `COPYING`.
 
 ## Seeds and addnodes
 
