@@ -16,9 +16,18 @@ LitecoinII Core — Community Maintenance Fork
 > [RECOVERY-PROVENANCE.md](RECOVERY-PROVENANCE.md). Those documents describe
 > the earlier recovery effort, not this fork.
 
-Live block explorer: https://lc2-explorer.shed-p00l.com/
+## Quick links
 
-Community: https://discord.gg/v4YGTDt65
+| Category | Links |
+| --- | --- |
+| **Wallets** | [Windows Qt wallet v0.21.7.1](https://github.com/b0rg-collective/litecoinII/releases/download/v0.21.7.1/lc2-v0.21.7.1-win64.zip) (`litecoinII-qt.exe`) · [Subspace Wallet](https://SubspaceWallet.b0rgcoin.com) (also supports LC2) |
+| **Nodes** | [Linux x86_64 portable](https://github.com/b0rg-collective/litecoinII/releases/download/v0.21.7.1/lc2-v0.21.7.1-linux-x86_64-portable.tgz) (glibc 2.29+, e.g. Ubuntu 20.04+) · [Windows 64-bit](https://github.com/b0rg-collective/litecoinII/releases/download/v0.21.7.1/lc2-v0.21.7.1-win64.zip) (`litecoinIId.exe`) |
+| **Verify** | [SHA256SUMS.txt](https://github.com/b0rg-collective/litecoinII/releases/download/v0.21.7.1/SHA256SUMS.txt) · [All releases](https://github.com/b0rg-collective/litecoinII/releases/latest) |
+| **Explorer** | [lc2-explorer.shed-p00l.com](https://lc2-explorer.shed-p00l.com/) |
+| **Website** | [b0rgcoin.com/lc2](https://b0rgcoin.com/lc2/) |
+| **Socials** | [Telegram](https://t.me/+FVT3yf_9KVQ3MDcx) · [Discord](https://discord.gg/tyFcYMPSKq) · [X](https://x.com/b0rg79) · [Bitcointalk](https://bitcointalk.org/index.php?topic=5601184.0) |
+
+All nodes must run **v0.21.7.1** before block **165,000**.
 
 ## What is LitecoinII?
 
