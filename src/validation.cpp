@@ -3720,9 +3720,11 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
         return state.Invalid(BlockValidationResult::BLOCK_TIME_FUTURE, "time-too-new", "block timestamp too far in the future");
 
     // Reject AuxPoW blocks prior to activation height
-    if (block.IsAuxpow() && nHeight < consensusParams.nAuxpowStartHeight) {
+    if (block.IsAuxpow() && (consensusParams.nAuxpowStartHeight == std::numeric_limits<int>::max() || nHeight < consensusParams.nAuxpowStartHeight)) {
         return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "bad-version-auxpow",
-                             strprintf("AuxPOW block rejected before activation height %d (got height %d)", consensusParams.nAuxpowStartHeight, nHeight));
+                             consensusParams.nAuxpowStartHeight == std::numeric_limits<int>::max()
+                                 ? strprintf("AuxPOW is disabled (got height %d)", nHeight)
+                                 : strprintf("AuxPOW block rejected before activation height %d (got height %d)", consensusParams.nAuxpowStartHeight, nHeight));
     }
 
     // Reject outdated version blocks when 95% (75% on testnet) of the network has upgraded:

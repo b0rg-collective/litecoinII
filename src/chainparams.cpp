@@ -14,6 +14,7 @@
 #include <versionbitsinfo.h>
 
 #include <assert.h>
+#include <limits>
 
 #include <boost/algorithm/string/classification.hpp>
 #include <boost/algorithm/string/split.hpp>
@@ -89,7 +90,7 @@ public:
 
         // AuxPoW (merged mining) parameters
         consensus.nAuxpowChainId = 0x1c25; // 7205 (unused Scrypt merged-mining chain ID)
-        consensus.nAuxpowStartHeight = 165000;
+        consensus.nAuxpowStartHeight = std::numeric_limits<int>::max(); // AuxPoW upgrade cancelled in v0.21.7.3
         consensus.fStrictChainId = true;
         consensus.nRuleChangeActivationThreshold = 6048; // 75% of 8064
         consensus.nMinerConfirmationWindow = 8064; // nPowTargetTimespan / nPowTargetSpacing * 4
@@ -111,8 +112,8 @@ public:
         consensus.defaultAssumeValid = uint256S("0x870dbfbd52da9ebec51ca1a0960195ba6cfa9206c9c91b3f37fb49eb92236a8f");
 
         consensus.mweb_input_metadata_grandfather_blockhash = uint256();
-        consensus.mweb_pegout_feature_activation_height = 165000; // same coordinated height as AuxPoW
-        consensus.mweb_extradata_feature_activation_height = 165000; // same coordinated height as AuxPoW
+        consensus.mweb_pegout_feature_activation_height = std::numeric_limits<int>::max(); // cancelled with AuxPoW in v0.21.7.3
+        consensus.mweb_extradata_feature_activation_height = std::numeric_limits<int>::max(); // cancelled with AuxPoW in v0.21.7.3
         consensus.frozen_mweb_output_ids = GetFrozenMWEBOutputIDs();
 
         /**
@@ -204,7 +205,7 @@ public:
 
         // AuxPoW (merged mining) parameters
         consensus.nAuxpowChainId = 0x1c25; // 7205
-        consensus.nAuxpowStartHeight = 150;
+        consensus.nAuxpowStartHeight = std::numeric_limits<int>::max(); // AuxPoW disabled in v0.21.7.3
         consensus.fStrictChainId = true;
         consensus.nRuleChangeActivationThreshold = 1512; // 75% for testchains
         consensus.nMinerConfirmationWindow = 2016; // nPowTargetTimespan / nPowTargetSpacing
@@ -225,8 +226,8 @@ public:
         consensus.nMinimumChainWork = uint256S("0x000000000000000000000000000000000000000000000000000000002d66eede");
         consensus.defaultAssumeValid = uint256S("0x67d09fee2eb68aa3f47e96b43dab82c0033d3c61949bf6d340f7552467bc4946");
 
-        consensus.mweb_pegout_feature_activation_height = 150; // same as AuxPoW
-        consensus.mweb_extradata_feature_activation_height = 150; // same as AuxPoW
+        consensus.mweb_pegout_feature_activation_height = std::numeric_limits<int>::max(); // disabled in v0.21.7.3
+        consensus.mweb_extradata_feature_activation_height = std::numeric_limits<int>::max(); // disabled in v0.21.7.3
         pchMessageStart[0] = 0xb4;
         pchMessageStart[1] = 0xd0;
         pchMessageStart[2] = 0xf0;
@@ -305,7 +306,7 @@ public:
 
         // AuxPoW (merged mining) parameters
         consensus.nAuxpowChainId = 0x1c25; // 7205
-        consensus.nAuxpowStartHeight = 150;
+        consensus.nAuxpowStartHeight = std::numeric_limits<int>::max(); // AuxPoW disabled in v0.21.7.3
         consensus.fStrictChainId = true;
         consensus.nRuleChangeActivationThreshold = 108; // 75% for testchains
         consensus.nMinerConfirmationWindow = 144; // Faster than normal for regtest (144 instead of 2016)
@@ -325,8 +326,8 @@ public:
 
         consensus.nMinimumChainWork = uint256{};
         consensus.defaultAssumeValid = uint256{};
-        consensus.mweb_pegout_feature_activation_height = 150; // same as AuxPoW
-        consensus.mweb_extradata_feature_activation_height = 150; // same as AuxPoW
+        consensus.mweb_pegout_feature_activation_height = std::numeric_limits<int>::max(); // disabled in v0.21.7.3
+        consensus.mweb_extradata_feature_activation_height = std::numeric_limits<int>::max(); // disabled in v0.21.7.3
         consensus.frozen_mweb_output_ids = GetFrozenMWEBOutputIDs();
         pchMessageStart[0] = 0xb9;
         pchMessageStart[1] = 0xd7;

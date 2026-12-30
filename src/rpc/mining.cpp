@@ -5,6 +5,7 @@
 
 #include <amount.h>
 #include <auxpow.h>
+#include <limits>
 #include <streams.h>
 #include <sync.h>
 #include <chain.h>
@@ -1040,6 +1041,9 @@ UniValue CreateAuxBlockHelper(const JSONRPCRequest& request, const CScript& scri
 
     const Consensus::Params& consensusParams = Params().GetConsensus();
     const int nNextHeight = pindexPrev->nHeight + 1;
+    if (consensusParams.nAuxpowStartHeight == std::numeric_limits<int>::max()) {
+        throw JSONRPCError(RPC_MISC_ERROR, "AuxPoW mining is disabled (planned merge-mining upgrade cancelled)");
+    }
     if (nNextHeight < consensusParams.nAuxpowStartHeight) {
         throw JSONRPCError(RPC_MISC_ERROR, strprintf("AuxPoW is not active until height %d (current next height: %d)", consensusParams.nAuxpowStartHeight, nNextHeight));
     }

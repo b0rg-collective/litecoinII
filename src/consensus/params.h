@@ -117,7 +117,7 @@ struct Params {
 
     /** AuxPoW (merged mining) consensus parameters */
     int32_t nAuxpowChainId{0x1c25};
-    int nAuxpowStartHeight{0};
+    int nAuxpowStartHeight{std::numeric_limits<int>::max()};
     bool fStrictChainId{true};
 };
 } // namespace Consensus
