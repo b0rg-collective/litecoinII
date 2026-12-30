@@ -98,6 +98,11 @@ static const unsigned int BLOCK_STALLING_TIMEOUT = 2;
 /** Number of headers sent in one getheaders result. We rely on the assumption that if a peer sends
  *  less than this number, we reached its tip. Changing this value is a protocol upgrade. */
 static const unsigned int MAX_HEADERS_RESULTS = 2000;
+/** Maximum serialized byte size of a single HEADERS response message.
+ *  Kept safely below MAX_PROTOCOL_MESSAGE_LENGTH (32 MB) so even AuxPoW
+ *  headers with large parent coinbases cannot exceed the wire limit, while
+ *  easily fitting a full MAX_HEADERS_RESULTS (2,000) batch of normal headers. */
+static constexpr size_t MAX_HEADERS_MESSAGE_SIZE = 24 * 1000 * 1000;
 /** Maximum depth of blocks we're willing to serve as compact blocks to peers
  *  when requested. For older blocks, a regular BLOCK response will be sent. */
 static const int MAX_CMPCTBLOCK_DEPTH = 5;
@@ -2248,8 +2253,21 @@ void PeerManager::ProcessHeadersMessage(CNode& pfrom, const std::vector<CBlockHe
             nodestate->m_last_block_announcement = GetTime();
         }
 
-        if (nCount == MAX_HEADERS_RESULTS) {
-            // Headers message had its maximum size; the peer may have more headers.
+        bool headers_may_be_full = (nCount == MAX_HEADERS_RESULTS);
+        if (!headers_may_be_full && received_new_header && nCount > 0) {
+            bool has_auxpow = false;
+            size_t total_size = 3;
+            for (const auto& h : headers) {
+                if (h.IsAuxpow()) has_auxpow = true;
+                total_size += ::GetSerializeSize(h, PROTOCOL_VERSION) + 1;
+            }
+            if (has_auxpow && (nCount > MAX_BLOCKS_TO_ANNOUNCE || total_size > (MAX_HEADERS_MESSAGE_SIZE / 2))) {
+                headers_may_be_full = true;
+            }
+        }
+
+        if (headers_may_be_full) {
+            // Headers message may have hit the count or byte-size limit; the peer may have more headers.
             // TODO: optimize: if pindexLast is an ancestor of ::ChainActive().Tip or pindexBestHeader, continue
             // from there instead.
             LogPrint(BCLog::NET, "more getheaders (%d) to end to peer=%d (startheight:%d)\n", pindexLast->nHeight, pfrom.GetId(), pfrom.nStartingHeight);
@@ -2310,7 +2328,7 @@ void PeerManager::ProcessHeadersMessage(CNode& pfrom, const std::vector<CBlockHe
         }
         // If we're in IBD, we want outbound peers that will serve us a useful
         // chain. Disconnect peers that are on chains with insufficient work.
-        if (::ChainstateActive().IsInitialBlockDownload() && nCount != MAX_HEADERS_RESULTS) {
+        if (::ChainstateActive().IsInitialBlockDownload() && !headers_may_be_full) {
             // When nCount < MAX_HEADERS_RESULTS, we know we have no more
             // headers to fetch from this peer.
             if (nodestate->pindexBestKnownBlock && nodestate->pindexBestKnownBlock->nChainWork < nMinimumChainWork) {
@@ -3344,6 +3362,9 @@ void PeerManager::ProcessMessage(CNode& pfrom, const std::string& msg_type, CDat
         // we must use CBlocks, as CBlockHeaders won't include the 0x00 nTx count at the end
         std::vector<CBlock> vHeaders;
         int nLimit = MAX_HEADERS_RESULTS;
+        // Reserve 3 bytes for the CompactSize vector length prefix.
+        size_t nTotalSize = 3;
+        const CBlockIndex* pindexLastSent = nullptr;
         LogPrint(BCLog::NET, "getheaders %d to %s from peer=%d\n", (pindex ? pindex->nHeight : -1), hashStop.IsNull() ? "end" : hashStop.ToString(), pfrom.GetId());
         for (; pindex; pindex = ::ChainActive().Next(pindex))
         {
@@ -3355,14 +3376,20 @@ void PeerManager::ProcessMessage(CNode& pfrom, const std::string& msg_type, CDat
             } else {
                 header = pindex->GetBlockHeader();
             }
-            vHeaders.push_back(std::move(header));
+            CBlock block_header(std::move(header));
+            const size_t nHeaderSize = ::GetSerializeSize(block_header, pfrom.GetCommonVersion());
+            if (!vHeaders.empty() && nTotalSize + nHeaderSize > MAX_HEADERS_MESSAGE_SIZE) {
+                break;
+            }
+            nTotalSize += nHeaderSize;
+            vHeaders.push_back(std::move(block_header));
+            pindexLastSent = pindex;
             if (--nLimit <= 0 || pindex->GetBlockHash() == hashStop)
                 break;
         }
-        // pindex can be nullptr either if we sent ::ChainActive().Tip() OR
-        // if our peer has ::ChainActive().Tip() (and thus we are sending an empty
-        // headers message). In both cases it's safe to update
-        // pindexBestHeaderSent to be our tip.
+        // pindexLastSent is nullptr if we are sending an empty headers message
+        // (e.g. our peer already has ::ChainActive().Tip()). In that case it's
+        // safe to update pindexBestHeaderSent to be our tip.
         //
         // It is important that we simply reset the BestHeaderSent value here,
         // and not max(BestHeaderSent, newHeaderSent). We might have announced
@@ -3371,7 +3398,7 @@ void PeerManager::ProcessMessage(CNode& pfrom, const std::string& msg_type, CDat
         // without the new block. By resetting the BestHeaderSent, we ensure we
         // will re-announce the new block via headers (or compact blocks again)
         // in the SendMessages logic.
-        nodestate->pindexBestHeaderSent = pindex ? pindex : ::ChainActive().Tip();
+        nodestate->pindexBestHeaderSent = pindexLastSent ? pindexLastSent : ::ChainActive().Tip();
         m_connman.PushMessage(&pfrom, msgMaker.Make(NetMsgType::HEADERS, vHeaders));
         return;
     }

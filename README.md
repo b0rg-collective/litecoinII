@@ -9,7 +9,7 @@ LitecoinII Core — Community Maintenance Fork
 > ([OBitsPlease/litecoinii-core](https://github.com/OBitsPlease/litecoinii-core)).
 > It is **not** an official release of @OBitsPlease or of the original
 > LitecoinII developers, and it is not endorsed by them unless they say so.
-> The latest published release of this fork is **`v0.21.7.1`**.
+> The latest published release of this fork is **`v0.21.7.2`**.
 >
 > The recovery notes from the `v0.21.6.0` source are kept unchanged for
 > provenance in [RECOVERY-STATUS.md](RECOVERY-STATUS.md) and
@@ -20,14 +20,14 @@ LitecoinII Core — Community Maintenance Fork
 
 | Category | Links |
 | --- | --- |
-| **Wallets** | [Windows Qt wallet v0.21.7.1](https://github.com/b0rg-collective/litecoinII/releases/download/v0.21.7.1/lc2-v0.21.7.1-win64.zip) (`litecoinII-qt.exe`) · [Subspace Wallet](https://SubspaceWallet.b0rgcoin.com) (also supports LC2) |
-| **Nodes** | [Linux x86_64 portable](https://github.com/b0rg-collective/litecoinII/releases/download/v0.21.7.1/lc2-v0.21.7.1-linux-x86_64-portable.tgz) (glibc 2.29+, e.g. Ubuntu 20.04+) · [Windows 64-bit](https://github.com/b0rg-collective/litecoinII/releases/download/v0.21.7.1/lc2-v0.21.7.1-win64.zip) (`litecoinIId.exe`) |
-| **Verify** | [SHA256SUMS.txt](https://github.com/b0rg-collective/litecoinII/releases/download/v0.21.7.1/SHA256SUMS.txt) · [All releases](https://github.com/b0rg-collective/litecoinII/releases/latest) |
+| **Wallets** | [Windows Qt wallet v0.21.7.2](https://github.com/b0rg-collective/litecoinII/releases/download/v0.21.7.2/lc2-v0.21.7.2-win64.zip) (`litecoinII-qt.exe`) · [Subspace Wallet](https://SubspaceWallet.b0rgcoin.com) (also supports LC2) |
+| **Nodes** | [Linux x86_64 portable](https://github.com/b0rg-collective/litecoinII/releases/download/v0.21.7.2/lc2-v0.21.7.2-linux-x86_64-portable.tgz) (glibc 2.29+, e.g. Ubuntu 20.04+) · [Windows 64-bit](https://github.com/b0rg-collective/litecoinII/releases/download/v0.21.7.2/lc2-v0.21.7.2-win64.zip) (`litecoinIId.exe`) |
+| **Verify** | [SHA256SUMS.txt](https://github.com/b0rg-collective/litecoinII/releases/download/v0.21.7.2/SHA256SUMS.txt) · [All releases](https://github.com/b0rg-collective/litecoinII/releases/latest) |
 | **Explorer** | [lc2-explorer.shed-p00l.com](https://lc2-explorer.shed-p00l.com/) |
 | **Website** | [b0rgcoin.com/lc2](https://b0rgcoin.com/lc2/) |
 | **Socials** | [Telegram](https://t.me/+FVT3yf_9KVQ3MDcx) · [Discord](https://discord.gg/tyFcYMPSKq) · [X](https://x.com/b0rg79) · [Bitcointalk](https://bitcointalk.org/index.php?topic=5601184.0) |
 
-All nodes must run **v0.21.7.1** before block **165,000**.
+All nodes must run **v0.21.7.2** before block **165,000**.
 
 ## What is LitecoinII?
 
@@ -35,6 +35,13 @@ LitecoinII (LC2) is a peer-to-peer digital currency derived from the Litecoin
 Core codebase. It is a Scrypt-based blockchain with MWEB (MimbleWimble
 Extension Blocks), and it uses the same address formats as the existing
 LitecoinII network.
+
+## What's new in v0.21.7.2
+
+`v0.21.7.2` is a recommended upgrade for all node operators, pools and
+exchanges before block 165,000. It improves robustness of AuxPoW block and
+header relay. It is a drop-in replacement for `v0.21.7.1`: no consensus
+change, no reindex, and the same chain, wallets and addresses.
 
 ## What's new in v0.21.7.1
 
@@ -160,17 +167,17 @@ Full results for `v0.21.7.1` (and the historical `v0.21.7.0` run) are in
 
 ## Downloads
 
-The `v0.21.7.1` binaries are attached to the
-[v0.21.7.1 release](https://github.com/b0rg-collective/litecoinII/releases/tag/v0.21.7.1)
+The `v0.21.7.2` binaries are attached to the
+[v0.21.7.2 release](https://github.com/b0rg-collective/litecoinII/releases/tag/v0.21.7.2)
 together with `SHA256SUMS.txt`. Verify the checksums before running a binary.
 
 - **Linux x86_64 (portable):**
-  `lc2-v0.21.7.1-linux-x86_64-portable.tgz`. Statically linked dependencies
+  `lc2-v0.21.7.2-linux-x86_64-portable.tgz`. Statically linked dependencies
   (requires only `glibc >= 2.29`); runs on Ubuntu 20.04+, Debian 11+,
   RHEL/Rocky/AlmaLinux 9+ and newer Linux x86_64 systems without extra runtime
   packages. Includes `litecoinIId`, `litecoinII-cli`, `litecoinII-tx`,
   `README.md` and `COPYING`.
-- **Windows 64-bit:** `lc2-v0.21.7.1-win64.zip`. Includes the desktop wallet
+- **Windows 64-bit:** `lc2-v0.21.7.2-win64.zip`. Includes the desktop wallet
   `litecoinII-qt.exe`, plus `litecoinIId.exe`, `litecoinII-cli.exe`,
   `litecoinII-tx.exe`, `README.md` and `COPYING`.
 

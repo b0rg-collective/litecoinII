@@ -3822,8 +3822,10 @@ static bool ContextualCheckBlock(const CBlock& block, BlockValidationState& stat
     // large by filling up the coinbase witness, which doesn't change
     // the block hash, so we couldn't mark the block as permanently
     // failed).
+    // Report bad-blk-weight as BLOCK_MUTATED rather than BLOCK_CONSENSUS,
+    // consistent with how Bitcoin Core reports this check.
     if (GetBlockWeight(block) > MAX_BLOCK_WEIGHT) {
-        return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-blk-weight", strprintf("%s : weight limit failed", __func__));
+        return state.Invalid(BlockValidationResult::BLOCK_MUTATED, "bad-blk-weight", strprintf("%s : weight limit failed", __func__));
     }
 
     if (!MWEB::Node::ContextualCheckBlock(block, consensusParams, pindexPrev, state)) {
